@@ -351,7 +351,24 @@ def run_stage3_verification() -> dict:
                     stickyChecks[`view_${v}_td_sticky`] = td ? getComputedStyle(td).position === 'sticky' : false;
                 });
 
-                // View 2 플랫폼별 필터 & 최저·최고가 하이퍼링크 검증
+                // View 2 & View 3 다중 플랫폼 탭 맞대결 비교 검증
+                switchView(2);
+                const v2AllCols = document.querySelectorAll('#matrixDesktopHead th').length;
+                setComparePlatformsPreset(['미트박스 - 근본한돈', '금천미트']);
+                const v2PairCols = document.querySelectorAll('#matrixDesktopHead th').length;
+                const v2PairSummary = document.getElementById('matrixPlatformSummaryText').innerText;
+
+                switchView(3);
+                const v3PairSummary = document.getElementById('v3PlatformSummaryText').innerText;
+                const v3PairHeadTxt = document.getElementById('prodDateDesktopHead').innerText;
+
+                // 타사끼리만 비교 (금천미트 vs 탑미트 + 동시취급 교집합 토글)
+                setComparePlatformsPreset(['금천미트', '탑미트']);
+                toggleCompareOverlapOnly(true);
+                const v3RivalRows = document.querySelectorAll('#prodDateDesktopBody tr').length;
+                toggleCompareOverlapOnly(false);
+
+                // 단일 플랫폼 드롭다운 호환 및 최저·최고 하이퍼링크 검증
                 switchView(2);
                 onChangeMatrixPlatformFilter('금천미트');
                 const v2PlatSummary = document.getElementById('matrixPlatformSummaryText').innerText;
@@ -360,6 +377,13 @@ def run_stage3_verification() -> dict:
 
                 resetQuickAndAllFilters();
                 switchView(1);
+
+                // 스크롤 하단 이동 시 부위탭(#quickPartChipSection) 상단 추적 고정(Sticky Follow) 검증
+                window.scrollTo(0, 900);
+                const stickyWrapPos = getComputedStyle(document.getElementById('stickyTopContainer')).position;
+                const partSecRect = document.getElementById('quickPartChipSection').getBoundingClientRect();
+                const partBarFollowedScroll = (stickyWrapPos === 'sticky') && (partSecRect.top >= 0) && (partSecRect.bottom <= 280);
+                window.scrollTo(0, 0);
 
                 // [추가 검증 C] 1번 메뉴 하단 한돈 도매 지육시세 (1년/월/주/일 & 필터 & 시각화 차트 & 셀차트) 검증
                 setCarcassGranularity('YEAR');
@@ -390,6 +414,15 @@ def run_stage3_verification() -> dict:
                     v2PlatSummary,
                     v2MinLinks,
                     v2MaxLinks,
+                    compareAndStickyChecks: {
+                        v2AllCols,
+                        v2PairCols,
+                        v2PairSummary,
+                        v3PairSummary,
+                        v3HasEkcmCol: v3PairHeadTxt.includes('금천미트'),
+                        v3RivalRows,
+                        partBarFollowedScroll,
+                    },
                     carcassChecks: {
                         yrRows,
                         moRows,
@@ -408,6 +441,11 @@ def run_stage3_verification() -> dict:
         assert multi_and_v3_v4["v3BucketReacted"] is True, "View 3 상단 4개 생산일자 카드가 부위 탭에 반응하지 않음"
         assert len(multi_and_v3_v4["v4ChartLabels"]) == 5, f"View 4 카테고리 차트 5개 부위 미반응: {multi_and_v3_v4}"
         assert multi_and_v3_v4["v2MinLinks"] > 5 and multi_and_v3_v4["v2MaxLinks"] > 5, f"View 2 최저·최고 하이퍼링크 부족: {multi_and_v3_v4}"
+        csc = multi_and_v3_v4["compareAndStickyChecks"]
+        assert csc["v2AllCols"] == 8 and csc["v2PairCols"] == 5, f"View 2 선택 플랫폼 컬럼 동적 축소 오류: {csc}"
+        assert "맞대결" in csc["v2PairSummary"] and "맞대결" in csc["v3PairSummary"] and csc["v3HasEkcmCol"] is True, f"View 2·3 선택 플랫폼 비교 오류: {csc}"
+        assert csc["v3RivalRows"] > 0, f"타사 간 교집합 비교 오류: {csc}"
+        assert csc["partBarFollowedScroll"] is True, f"스크롤 시 부위탭 상단 고정(Sticky) 미작동: {csc}"
         cc = multi_and_v3_v4["carcassChecks"]
         assert cc["yrRows"] >= 3 and cc["moRows"] >= 34 and cc["wkRows"] >= 140 and cc["dyRows"] >= 700, f"지육시세 1년/월/주/일 집계 행 오류: {cc}"
         assert 200 <= cc["dy2025Rows"] <= 270, f"지육시세 2025년 필터 반응 오류: {cc}"
